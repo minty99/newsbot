@@ -9,7 +9,7 @@ import logging
 import time
 from pathlib import Path
 
-from . import cluster, db, export, ingest, openrouter, stories, summarize
+from . import cluster, db, decisions, export, ingest, openrouter, stories, summarize
 
 
 def run_once() -> None:
@@ -21,6 +21,7 @@ def run_once() -> None:
     cluster.assign_events(conn)
     summarize.run(conn)
     stories.run(conn)
+    decisions.flush_log(conn)
     pruned = cluster.prune_old(conn)
     conn.execute("VACUUM")
     logging.info(

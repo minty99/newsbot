@@ -116,7 +116,7 @@ def assign_events(conn) -> tuple[int, int]:
     event_date = {r["event_id"]: r["date"] for r in pool}
 
     created = joined = 0
-    borderline: list[tuple[int, list[int]]] = []  # (새로 만든 사건, 확인할 후보 사건들)
+    borderline: list[tuple[int, list[tuple[int, float]]]] = []  # (새로 만든 사건, (확인할 후보 사건, 유사도))
     for art in pending:
         vec = db.from_blob(art["embedding"])
         published = art["published_at"]
@@ -129,12 +129,12 @@ def assign_events(conn) -> tuple[int, int]:
                     break
                 eid = pool_events[idx]
                 # 사건은 같은 날짜 안에서만 묶는다. 다음 날의 후속 보도는 새 사건이 되고 이슈가 흐름을 잇는다.
-                if event_date[eid] != art["date"] or last_seen[eid] < horizon or eid in candidates:
+                if event_date[eid] != art["date"] or last_seen[eid] < horizon or any(eid == c for c, _ in candidates):
                     continue
                 if sims[idx] >= config.CLUSTER_THRESHOLD:
                     event_id = eid
                     break
-                candidates.append(eid)
+                candidates.append((eid, float(sims[idx])))
         if event_id is None:
             cur = conn.execute(
                 "INSERT INTO events (date, last_published_at) VALUES (?, ?)", (art["date"], published)
@@ -168,30 +168,31 @@ def _titles(conn, event_id: int, limit: int = 3) -> list[str]:
     return [r["title"] for r in rows]
 
 
-def same_event(new_title: str, event_titles: list[str]) -> bool | None:
+def same_event(new_title: str, event_titles: list[str], similarity: float | None = None) -> bool | None:
     return decisions.noul(
         {"new_article_title": new_title, "existing_event_titles": event_titles},
         "Does new_article_title report the same specific news event as existing_event_titles "
         "(the same announcement, incident, game, decision, or statement, or a direct follow-up report on it)?",
         true="They describe the same concrete happening.",
         false="They describe different happenings, even if the topic, person, or organization is the same.",
+        similarity=similarity,
     )
 
 
-def verify_borderline(conn, borderline: list[tuple[int, list[int]]]) -> int:
+def verify_borderline(conn, borderline: list[tuple[int, list[tuple[int, float]]]]) -> int:
     """경계 구간 기사를 판정 모델로 확인해 같은 사건이면 후보 사건에 병합한다. 병합 수를 반환한다."""
     if not borderline:
         return 0
     asks = [
-        (bi, ci, _titles(conn, new_id, 1)[0], _titles(conn, cand))
+        (bi, ci, _titles(conn, new_id, 1)[0], _titles(conn, cand), sim)
         for bi, (new_id, cands) in enumerate(borderline)
-        for ci, cand in enumerate(cands)
+        for ci, (cand, sim) in enumerate(cands)
     ]
     with ThreadPoolExecutor(max_workers=8) as pool:
-        results = list(pool.map(lambda a: same_event(a[2], a[3]), asks))
+        results = list(pool.map(lambda a: same_event(a[2], a[3], a[4]), asks))
     # 후보는 유사도 순이므로 같은 사건으로 판정된 첫 후보를 고른다
     answers: list[int | None] = [None] * len(borderline)
-    for (bi, ci, _, _), ok in zip(asks, results):
+    for (bi, ci, *_), ok in zip(asks, results):
         if ok and (answers[bi] is None or ci < answers[bi]):
             answers[bi] = ci
 
@@ -207,7 +208,7 @@ def verify_borderline(conn, borderline: list[tuple[int, list[int]]]) -> int:
     for (new_id, cands), match in zip(borderline, answers):
         if match is None:
             continue
-        target = resolve(cands[match])
+        target = resolve(cands[match][0])
         if target == new_id:
             continue
         conn.execute("UPDATE articles SET event_id = ? WHERE event_id = ?", (target, new_id))

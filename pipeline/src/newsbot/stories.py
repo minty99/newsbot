@@ -50,7 +50,7 @@ def _story_label(conn, story_id: int) -> str:
     return f"[이슈] {story['title_ko'] or ''} — 최근: {recent}"
 
 
-def same_issue(earlier: str, later: str) -> bool | None:
+def same_issue(earlier: str, later: str, similarity: float | None = None) -> bool | None:
     return decisions.noul(
         {"earlier": earlier, "later_event": later},
         "Is later_event a development of the same specific matter as earlier (for example the next stage of the "
@@ -58,13 +58,14 @@ def same_issue(earlier: str, later: str) -> bool | None:
         "following the same statement)?",
         true="Both belong to one concrete matter unfolding over time.",
         false="They are different matters that only share a field, topic, country, or person.",
+        similarity=similarity,
     )
 
 
 def _first_match(q: dict) -> int | None:
     """후보는 유사도 순이므로 같은 이슈로 판정된 첫 후보를 고른다."""
-    for ci, label in enumerate(q["labels"]):
-        if same_issue(label, q["text"]):
+    for ci, (label, sim) in enumerate(zip(q["labels"], q["sims"])):
+        if same_issue(label, q["text"], sim):
             return ci
     return None
 
@@ -120,7 +121,8 @@ def link_events(conn) -> int:
                 else:
                     row = conn.execute("SELECT * FROM events WHERE id = ?", (kid,)).fetchone()
                     labels.append(_describe_event(row))
-            questions.append({"event": e, "text": _describe_event(e), "labels": labels, "keys": [keys[i] for i in top]})
+            questions.append({"event": e, "text": _describe_event(e), "labels": labels, "keys": [keys[i] for i in top],
+                              "sims": [float(sims[i]) for i in top]})
 
         with ThreadPoolExecutor(max_workers=8) as ex:
             answers = list(ex.map(_first_match, questions))

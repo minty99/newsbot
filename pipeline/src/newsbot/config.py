@@ -21,7 +21,7 @@ DECISION_MODELS = [
 ]
 
 # 같은 사건으로 바로 묶는 기준. 정규화 문장 임베딩끼리, 새 기사와 사건 안 가장 가까운 기사의 코사인 유사도.
-CLUSTER_THRESHOLD = float(os.environ.get("NEWSBOT_CLUSTER_THRESHOLD", "0.65"))
+CLUSTER_THRESHOLD = float(os.environ.get("NEWSBOT_CLUSTER_THRESHOLD", "0.70"))
 # 이 구간(이상, CLUSTER_THRESHOLD 미만)은 판정 모델이 같은 사건인지 확인한 뒤 합친다.
 CLUSTER_VERIFY_THRESHOLD = 0.55
 # 이 시간 안에 기사가 추가된 사건만 새 기사와 비교한다.
@@ -31,6 +31,8 @@ STORY_WINDOW_DAYS = 7
 STORY_CANDIDATE_SIM = 0.5
 # 이 기간이 지난 기사 임베딩은 지운다(이슈 연결 기간 + 여유)
 EMBEDDING_RETENTION_DAYS = STORY_WINDOW_DAYS + 1
+# 판정 기록(정확도를 다시 재기 위한 것)을 남겨 두는 기간
+DECISION_LOG_DAYS = 14
 # 이슈 연결을 시도할 최소 중요도
 STORY_MIN_IMPORTANCE = 3
 

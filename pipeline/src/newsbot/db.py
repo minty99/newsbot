@@ -53,6 +53,17 @@ CREATE TABLE IF NOT EXISTS story_timeline (
     one_line_ko TEXT
 );
 
+-- 판정 모델에 물은 내용과 답. 정확도를 재는 데만 쓴다.
+CREATE TABLE IF NOT EXISTS decision_log (
+    id INTEGER PRIMARY KEY,
+    state TEXT NOT NULL,                    -- 모델에 보낸 입력(JSON)
+    similarity REAL,                        -- 후보로 뽑을 때의 임베딩 유사도
+    model TEXT NOT NULL,
+    probability REAL NOT NULL,
+    accepted INTEGER NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 -- 그날 기준 이슈 상태 요약. 같은 날 사건이 더 붙으면 그날 것을 덮어쓴다.
 CREATE TABLE IF NOT EXISTS story_snapshots (
     story_id INTEGER NOT NULL REFERENCES stories(id),
