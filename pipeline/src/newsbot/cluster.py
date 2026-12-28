@@ -46,7 +46,7 @@ def normalize_pending(conn, batch_size: int = 25) -> int:
     (판정 모델로 라벨링한 400쌍에서 AUC: 제목만 0.85, 제목+설명 0.90, 정규화 문장 0.98)."""
     # 계속 실패하는 기사를 매번 다시 시도하지 않도록 보존 기간 안의 기사만 처리한다
     rows = conn.execute(
-        "SELECT id, title, description FROM articles WHERE event_text IS NULL AND event_id IS NULL AND published_at >= ?",
+        "SELECT id, title, description FROM articles WHERE event_text IS NULL AND event_id IS NULL AND description != '' AND published_at >= ?",
         (_retention_cutoff(),),
     ).fetchall()
     if not rows:

@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS articles (
     outlet TEXT NOT NULL,
     lang TEXT NOT NULL,
     title TEXT NOT NULL,
-    description TEXT NOT NULL DEFAULT '',   -- RSS 설명만. 기사 본문은 저장하지 않는다.
+    description TEXT NOT NULL DEFAULT '',   -- RSS 설명 또는 페이지의 meta description. 본문은 저장하지 않는다. 비어 있으면 처리하지 않는다.
     category_hint TEXT,
     published_at TEXT NOT NULL,             -- ISO 8601, KST
     date TEXT NOT NULL,                     -- KST YYYY-MM-DD
